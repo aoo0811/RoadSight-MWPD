@@ -1,10 +1,31 @@
-﻿from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+﻿from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Query,
+    Response,
+    UploadFile,
+)
 from sqlalchemy.orm import Session
 
 from app.config import AppConfig, load_config
 from app.database import get_db
-from app.schemas import InspectionResponse, WeatherCondition
+from app.schemas import (
+    InspectionResponse,
+    ReviewRequest,
+    ReviewStatus,
+    RiskLevel,
+    WeatherCondition,
+)
 from app.services.detector import DetectorProtocol, create_detector
+from app.services.inspection_query import (
+    delete_inspection,
+    get_inspection,
+    list_inspections,
+    review_inspection,
+)
 from app.services.inspection_service import process_inspection
 from app.storage import ImageValidationError
 
@@ -57,3 +78,87 @@ def create_inspection(
             status_code=503,
             detail=str(exc),
         ) from exc
+
+
+@router.get(
+    "",
+    response_model=list[InspectionResponse],
+)
+def get_inspection_list(
+    weather_condition: WeatherCondition | None = Query(default=None),
+    risk_level: RiskLevel | None = Query(default=None),
+    review_status: ReviewStatus | None = Query(default=None),
+    limit: int = Query(default=100, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    db: Session = Depends(get_db),
+) -> list[InspectionResponse]:
+    return list_inspections(
+        db=db,
+        weather_condition=weather_condition,
+        risk_level=risk_level,
+        review_status=review_status,
+        limit=limit,
+        offset=offset,
+    )
+
+
+@router.get(
+    "/{inspection_id}",
+    response_model=InspectionResponse,
+)
+def get_inspection_detail(
+    inspection_id: str,
+    db: Session = Depends(get_db),
+) -> InspectionResponse:
+    result = get_inspection(inspection_id, db)
+    if result is None:
+        raise HTTPException(
+            status_code=404,
+            detail="检测记录不存在",
+        )
+    return result
+
+
+@router.patch(
+    "/{inspection_id}/review",
+    response_model=InspectionResponse,
+)
+def update_inspection_review(
+    inspection_id: str,
+    payload: ReviewRequest,
+    db: Session = Depends(get_db),
+) -> InspectionResponse:
+    result = review_inspection(
+        inspection_id=inspection_id,
+        status=payload.review_status,
+        note=payload.review_note,
+        db=db,
+    )
+    if result is None:
+        raise HTTPException(
+            status_code=404,
+            detail="检测记录不存在",
+        )
+    return result
+
+
+@router.delete(
+    "/{inspection_id}",
+    status_code=204,
+)
+def remove_inspection(
+    inspection_id: str,
+    db: Session = Depends(get_db),
+    config: AppConfig = Depends(get_app_config),
+) -> Response:
+    deleted = delete_inspection(
+        inspection_id=inspection_id,
+        db=db,
+        config=config,
+    )
+    if not deleted:
+        raise HTTPException(
+            status_code=404,
+            detail="检测记录不存在",
+        )
+    return Response(status_code=204)
