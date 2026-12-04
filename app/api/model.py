@@ -40,7 +40,7 @@ def get_model_status(
             available=True,
             model_path="mock",
             class_names=detector_config.class_names,
-            input_size=None,
+            input_size=detector_config.input_size,
             model_hash=None,
         )
 
@@ -51,7 +51,7 @@ def get_model_status(
             available=False,
             model_path=str(weights_path),
             class_names=detector_config.class_names,
-            input_size=None,
+            input_size=detector_config.input_size,
             model_hash=None,
         )
 
@@ -59,6 +59,6 @@ def get_model_status(
         available=True,
         model_path=str(weights_path),
         class_names=detector_config.class_names,
-        input_size=None,
+        input_size=detector_config.input_size,
         model_hash=calculate_sha256(weights_path),
     )

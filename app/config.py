@@ -49,6 +49,8 @@ class DetectorConfig(BaseModel):
     class_names: list[str] = Field(default_factory=lambda: ["pothole"])
     confidence_threshold: float = Field(ge=0, le=1)
     nms_iou: float = Field(ge=0, le=1)
+    input_size: int = Field(default=640, ge=320, le=2048)
+    min_box_px: int = Field(default=24, ge=1)
 
     @field_validator("class_names")
     @classmethod

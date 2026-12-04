@@ -42,8 +42,13 @@ def get_app_config() -> AppConfig:
 def get_detection_backend(
     config: AppConfig = Depends(get_app_config),
 ) -> DetectorProtocol:
-    return create_detector(config)
-
+    try:
+        return create_detector(config)
+    except (FileNotFoundError, ImportError, ValueError) as exc:
+        raise HTTPException(
+            status_code=503,
+            detail=str(exc),
+        ) from exc
 
 @router.post(
     "",

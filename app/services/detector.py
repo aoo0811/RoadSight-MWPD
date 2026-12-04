@@ -104,8 +104,8 @@ class YoloDetector:
             self.detector_config.confidence_threshold
         )
         self.nms_iou = self.detector_config.nms_iou
-        self.input_size = 640
-        self.min_box_px = 24
+        self.input_size = self.detector_config.input_size
+        self.min_box_px = self.detector_config.min_box_px
 
     def predict(
         self,
