@@ -1,9 +1,18 @@
 ﻿from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 
+from app.api.inspections import router as inspections_router
+from app.config import ensure_project_directories, load_config, resolve_project_path
 from app.database import init_db
 from app.schemas import HealthResponse
+
+config = load_config()
+ensure_project_directories(config)
+
+upload_dir = resolve_project_path(config.storage.upload_dir)
+annotated_dir = resolve_project_path(config.storage.annotated_dir)
 
 
 @asynccontextmanager
@@ -17,6 +26,19 @@ app = FastAPI(
     version="0.1.0",
     lifespan=lifespan,
 )
+
+app.mount(
+    "/uploads",
+    StaticFiles(directory=upload_dir),
+    name="uploads",
+)
+app.mount(
+    "/annotated",
+    StaticFiles(directory=annotated_dir),
+    name="annotated",
+)
+
+app.include_router(inspections_router)
 
 
 @app.get(
