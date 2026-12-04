@@ -3,6 +3,7 @@
 from fastapi import FastAPI
 
 from app.database import init_db
+from app.schemas import HealthResponse
 
 
 @asynccontextmanager
@@ -18,6 +19,9 @@ app = FastAPI(
 )
 
 
-@app.get("/api/v1/health")
-def health_check() -> dict[str, str]:
-    return {"status": "ok"}
+@app.get(
+    "/api/v1/health",
+    response_model=HealthResponse,
+)
+def health_check() -> HealthResponse:
+    return HealthResponse(status="ok")
