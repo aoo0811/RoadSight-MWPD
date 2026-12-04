@@ -1,0 +1,53 @@
+﻿# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+
+# Secrets and IDE
+.env
+.env.*
+.idea/
+.vscode/
+
+# Logs and OS files
+*.log
+*.tmp
+Thumbs.db
+.DS_Store
+desktop.ini
+
+# Databases
+*.db
+*.sqlite
+*.sqlite3
+storage/*.db
+
+# Models
+models/*.pt
+models/*.onnx
+models/*.engine
+models/*.pth
+*.pt
+*.onnx
+*.engine
+
+# Uploaded and generated images
+storage/uploads/*
+storage/annotated/*
+
+# Datasets
+data/raw/
+data/MWPD/
+data/*.zip
+data/*.tar
+data/*.tar.gz
+
+# Keep folder placeholders
+!models/.gitkeep
+!storage/uploads/.gitkeep
+!storage/annotated/.gitkeep
+!data/demo_inputs/.gitkeep
