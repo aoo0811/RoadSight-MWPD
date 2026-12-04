@@ -1,4 +1,4 @@
-﻿import pytest
+import pytest
 
 from app.schemas import BBox
 from app.services.detector import (
@@ -39,3 +39,15 @@ def test_detector_output_rejects_wrong_class() -> None:
 def test_factory_uses_mock_mode() -> None:
     detector = create_detector()
     assert isinstance(detector, MockDetector)
+
+
+def test_yolo_detector_rejects_missing_weights(tmp_path) -> None:
+    from app.config import load_config
+    from app.services.detector import YoloDetector
+
+    config = load_config().model_copy(deep=True)
+    config.detector.mode = "yolo"
+    config.detector.weights = tmp_path / "missing.pt"
+
+    with pytest.raises(FileNotFoundError):
+        YoloDetector(config)

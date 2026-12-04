@@ -1,5 +1,4 @@
-﻿import cv2
-import numpy as np
+from PIL import Image
 
 from app.schemas import (
     BBox,
@@ -13,8 +12,12 @@ def test_draw_detections_keeps_image_size(tmp_path) -> None:
     image_path = tmp_path / "input.jpg"
     output_path = tmp_path / "annotated.jpg"
 
-    original = np.zeros((100, 200, 3), dtype=np.uint8)
-    assert cv2.imwrite(str(image_path), original)
+    original = Image.new(
+        "RGB",
+        (200, 100),
+        color=(0, 0, 0),
+    )
+    original.save(image_path, format="JPEG")
 
     detection = DetectionItem(
         id="det_001",
@@ -32,7 +35,6 @@ def test_draw_detections_keeps_image_size(tmp_path) -> None:
         detections=[detection],
     )
 
-    annotated = cv2.imread(str(output_path))
-
-    assert annotated is not None
-    assert annotated.shape == original.shape
+    with Image.open(output_path) as annotated:
+        assert annotated.size == original.size
+        assert annotated.format == "JPEG"

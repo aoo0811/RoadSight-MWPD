@@ -1,10 +1,13 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
-from app.config import AppConfig, load_config
+import numpy as np
+from PIL import Image
+
+from app.config import AppConfig, load_config, resolve_project_path
 from app.schemas import BBox
 
 
@@ -51,6 +54,140 @@ class MockDetector:
         return list(self.outputs)
 
 
+class YoloDetector:
+    def __init__(self, config: AppConfig) -> None:
+        self.config = config
+        self.detector_config = config.detector
+
+        self.weights_path = resolve_project_path(
+            self.detector_config.weights
+        )
+        if not self.weights_path.exists():
+            raise FileNotFoundError(
+                f"YOLO 模型文件不存在：{self.weights_path}"
+            )
+
+        try:
+            from ultralytics import YOLO
+        except ImportError as exc:
+            raise ImportError(
+                "缺少 ultralytics，请安装 requirements-model.txt"
+            ) from exc
+
+        self.model = YOLO(str(self.weights_path))
+
+        raw_names = self.model.names
+        if isinstance(raw_names, dict):
+            self.class_names = {
+                int(index): str(name)
+                for index, name in raw_names.items()
+            }
+        else:
+            self.class_names = {
+                index: str(name)
+                for index, name in enumerate(raw_names)
+            }
+
+        if "pothole" not in self.class_names.values():
+            raise ValueError(
+                "模型类别中不存在 pothole，"
+                f"实际类别：{self.class_names}"
+            )
+
+        self.pothole_class_ids = {
+            index
+            for index, name in self.class_names.items()
+            if name == "pothole"
+        }
+
+        self.confidence_threshold = (
+            self.detector_config.confidence_threshold
+        )
+        self.nms_iou = self.detector_config.nms_iou
+        self.input_size = 640
+        self.min_box_px = 24
+
+    def predict(
+        self,
+        image_path: str | Path,
+    ) -> list[DetectorOutput]:
+        path = Path(image_path)
+        if not path.exists():
+            raise FileNotFoundError(f"图片不存在：{path}")
+
+        with Image.open(path) as source:
+            rgb_image = source.convert("RGB")
+            width, height = rgb_image.size
+            image_array = np.asarray(
+                rgb_image,
+                dtype=np.uint8,
+            ).copy()
+
+        # Ultralytics 的 numpy 输入使用 BGR 通道顺序。
+        bgr_image = image_array[:, :, ::-1].copy()
+
+        results = self.model.predict(
+            source=bgr_image,
+            imgsz=self.input_size,
+            conf=self.confidence_threshold,
+            iou=self.nms_iou,
+            classes=sorted(self.pothole_class_ids),
+            verbose=False,
+        )
+
+        if not results:
+            return []
+
+        boxes = results[0].boxes
+        if boxes is None or len(boxes) == 0:
+            return []
+
+        outputs: list[DetectorOutput] = []
+
+        for box in boxes:
+            class_id = int(box.cls[0].item())
+            if class_id not in self.pothole_class_ids:
+                continue
+
+            confidence = float(box.conf[0].item())
+            x1_px, y1_px, x2_px, y2_px = [
+                float(value)
+                for value in box.xyxy[0].tolist()
+            ]
+
+            width_px = x2_px - x1_px
+            height_px = y2_px - y1_px
+
+            if (
+                width_px < self.min_box_px
+                or height_px < self.min_box_px
+            ):
+                continue
+
+            x1 = max(0.0, min(x1_px / width, 1.0))
+            y1 = max(0.0, min(y1_px / height, 1.0))
+            x2 = max(0.0, min(x2_px / width, 1.0))
+            y2 = max(0.0, min(y2_px / height, 1.0))
+
+            if x2 <= x1 or y2 <= y1:
+                continue
+
+            outputs.append(
+                DetectorOutput(
+                    class_name="pothole",
+                    confidence=confidence,
+                    bbox=BBox(
+                        x1=x1,
+                        y1=y1,
+                        x2=x2,
+                        y2=y2,
+                    ),
+                )
+            )
+
+        return outputs
+
+
 def create_detector(
     config: AppConfig | None = None,
 ) -> DetectorProtocol:
@@ -59,6 +196,9 @@ def create_detector(
     if active_config.detector.mode == "mock":
         return MockDetector()
 
-    raise NotImplementedError(
-        "YOLO 检测器尚未接入。请先使用 detector.mode: mock。"
+    if active_config.detector.mode == "yolo":
+        return YoloDetector(active_config)
+
+    raise ValueError(
+        f"未知检测器模式：{active_config.detector.mode}"
     )

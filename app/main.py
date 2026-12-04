@@ -5,6 +5,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.api.export import router as export_router
 from app.api.inspections import router as inspections_router
+from app.api.model import router as model_router
 from app.config import ensure_project_directories, load_config, resolve_project_path
 from app.database import init_db
 from app.schemas import HealthResponse
@@ -41,6 +42,7 @@ app.mount(
 
 app.include_router(inspections_router)
 app.include_router(export_router)
+app.include_router(model_router)
 
 
 @app.get(

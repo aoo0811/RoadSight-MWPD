@@ -1,6 +1,6 @@
-﻿from pathlib import Path
+from pathlib import Path
 
-import cv2
+from PIL import Image, ImageDraw, ImageFont
 
 from app.schemas import DetectionItem, RiskLevel
 
@@ -8,8 +8,8 @@ from app.schemas import DetectionItem, RiskLevel
 BOX_COLORS = {
     RiskLevel.NONE: (128, 128, 128),
     RiskLevel.LOW: (0, 180, 0),
-    RiskLevel.MEDIUM: (0, 165, 255),
-    RiskLevel.HIGH: (0, 0, 255),
+    RiskLevel.MEDIUM: (255, 165, 0),
+    RiskLevel.HIGH: (255, 0, 0),
 }
 
 
@@ -21,13 +21,24 @@ def draw_detections(
     input_path = Path(image_path)
     target_path = Path(output_path)
 
-    image = cv2.imread(str(input_path))
-    if image is None:
-        raise ValueError(f"无法读取图片：{input_path}")
+    if not input_path.exists():
+        raise FileNotFoundError(f"图片不存在：{input_path}")
 
-    height, width = image.shape[:2]
-    thickness = max(2, round(min(width, height) / 300))
-    font_scale = max(0.45, min(width, height) / 1000)
+    try:
+        with Image.open(input_path) as source:
+            image = source.convert("RGB")
+    except OSError as exc:
+        raise ValueError(f"无法读取图片：{input_path}") from exc
+
+    draw = ImageDraw.Draw(image)
+    width, height = image.size
+    line_width = max(2, round(min(width, height) / 300))
+    font_size = max(14, round(min(width, height) / 35))
+
+    try:
+        font = ImageFont.truetype("arial.ttf", font_size)
+    except OSError:
+        font = ImageFont.load_default()
 
     for detection in detections:
         x1 = round(detection.bbox.x1 * width)
@@ -37,12 +48,10 @@ def draw_detections(
 
         color = BOX_COLORS[detection.risk_level]
 
-        cv2.rectangle(
-            image,
-            (x1, y1),
-            (x2, y2),
-            color,
-            thickness,
+        draw.rectangle(
+            (x1, y1, x2, y2),
+            outline=color,
+            width=line_width,
         )
 
         label = (
@@ -51,19 +60,41 @@ def draw_detections(
             f"{detection.risk_score}"
         )
 
-        text_y = max(y1 - 8, 18)
-        cv2.putText(
-            image,
+        text_box = draw.textbbox(
+            (0, 0),
             label,
-            (x1, text_y),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            font_scale,
-            color,
-            thickness,
-            cv2.LINE_AA,
+            font=font,
+        )
+        text_width = text_box[2] - text_box[0]
+        text_height = text_box[3] - text_box[1]
+
+        text_x = x1
+        text_y = max(0, y1 - text_height - 8)
+
+        draw.rectangle(
+            (
+                text_x,
+                text_y,
+                text_x + text_width + 8,
+                text_y + text_height + 8,
+            ),
+            fill=color,
+        )
+        draw.text(
+            (text_x + 4, text_y + 4),
+            label,
+            fill=(255, 255, 255),
+            font=font,
         )
 
     target_path.parent.mkdir(parents=True, exist_ok=True)
 
-    if not cv2.imwrite(str(target_path), image):
-        raise IOError(f"无法保存标注图片：{target_path}")
+    try:
+        image.save(
+            target_path,
+            format="JPEG",
+            quality=95,
+            optimize=True,
+        )
+    except OSError as exc:
+        raise IOError(f"无法保存标注图片：{target_path}") from exc
