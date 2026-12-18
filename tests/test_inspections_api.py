@@ -24,6 +24,7 @@ def make_png_bytes() -> bytes:
 @pytest.fixture
 def api_client(tmp_path) -> Generator[tuple[TestClient, sessionmaker], None, None]:
     test_config = load_config().model_copy(deep=True)
+    test_config.detector.mode = "mock"
     test_config.storage.upload_dir = tmp_path / "uploads"
     test_config.storage.annotated_dir = tmp_path / "annotated"
 

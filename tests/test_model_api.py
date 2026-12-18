@@ -1,11 +1,24 @@
-﻿from fastapi.testclient import TestClient
+from fastapi.testclient import TestClient
 
+from app.api.model import get_model_config
+from app.config import load_config
 from app.main import app
 
 
 def test_model_status_in_mock_mode() -> None:
-    with TestClient(app) as client:
-        response = client.get("/api/v1/model/status")
+    test_config = load_config().model_copy(deep=True)
+    test_config.detector.mode = "mock"
+    original = app.dependency_overrides.get(get_model_config)
+    app.dependency_overrides[get_model_config] = lambda: test_config
+
+    try:
+        with TestClient(app) as client:
+            response = client.get("/api/v1/model/status")
+    finally:
+        if original is None:
+            app.dependency_overrides.pop(get_model_config, None)
+        else:
+            app.dependency_overrides[get_model_config] = original
 
     assert response.status_code == 200
     body = response.json()

@@ -1,0 +1,41 @@
+{
+  "generated": "2026-12-04T16:43:39+00:00",
+  "source": "D:\\university\\2609\\\u8ba1\u7b97\u673a\u89c6\u89c9\\project\\data\\Multi-Weather Pothole Detection (MWPD)\\Multi-Weather Pothole Detection (MWPD)\\MWPD\\MWPD",
+  "seed": 42,
+  "ratios": {
+    "train": 0.7,
+    "valid": 0.15,
+    "test": 0.15
+  },
+  "filters": {
+    "max_impulse": 0.02,
+    "max_extreme": 0.5,
+    "min_blur": 0.0
+  },
+  "names": [
+    "pothole"
+  ],
+  "stats": {
+    "train": {
+      "images": 1643,
+      "boxes": 4401,
+      "groups": 473
+    },
+    "valid": {
+      "images": 355,
+      "boxes": 933,
+      "groups": 95
+    },
+    "test": {
+      "images": 345,
+      "boxes": 840,
+      "groups": 88
+    },
+    "filtered_out": 744,
+    "groups_total": 679,
+    "label_warnings": 0,
+    "groups_in_multiple_splits": 0,
+    "source": "D:\\university\\2609\\\u8ba1\u7b97\u673a\u89c6\u89c9\\project\\data\\Multi-Weather Pothole Detection (MWPD)\\Multi-Weather Pothole Detection (MWPD)\\MWPD\\MWPD",
+    "source_groups": 679
+  }
+}

@@ -1,7 +1,16 @@
-﻿from __future__ import annotations
+from __future__ import annotations
+
+import sys
+from pathlib import Path
 
 import httpx
 import streamlit as st
+
+FRONTEND_DIR = Path(__file__).resolve().parent
+if str(FRONTEND_DIR) not in sys.path:
+    sys.path.insert(0, str(FRONTEND_DIR))
+
+from ui_theme import empty_state, inject_theme, kpi_grid, page_header
 
 API_BASE_URL = "http://127.0.0.1:8000"
 
@@ -21,7 +30,7 @@ RISK_LABELS = {
 }
 
 RISK_COLORS = {
-    "none": "#6b7280",
+    "none": "#64748b",
     "low": "#15803d",
     "medium": "#c2410c",
     "high": "#b91c1c",
@@ -31,93 +40,36 @@ st.set_page_config(
     page_title="MWPD 路面坑洞检测",
     page_icon="🛣️",
     layout="wide",
+    initial_sidebar_state="expanded",
 )
 
-st.markdown(
-    """
-    <style>
-    .block-container {
-        max-width: 1180px;
-        padding-top: 1.8rem;
-        padding-bottom: 3rem;
-    }
-
-    .hero {
-        padding: 1.6rem 1.8rem;
-        border-radius: 18px;
-        background: linear-gradient(120deg, #172554, #1d4ed8);
-        color: white;
-        margin-bottom: 1.5rem;
-    }
-
-    .hero h1 {
-        margin: 0;
-        font-size: 2rem;
-        line-height: 1.25;
-    }
-
-    .hero p {
-        margin: 0.55rem 0 0;
-        color: #dbeafe;
-        font-size: 1rem;
-    }
-
-    .section-title {
-        margin-top: 0.5rem;
-        margin-bottom: 0.8rem;
-        font-size: 1.25rem;
-        font-weight: 700;
-        color: #0f172a;
-    }
-
-    .notice {
-        padding: 0.8rem 1rem;
-        border-radius: 10px;
-        background: #fff7ed;
-        border: 1px solid #fdba74;
-        color: #9a3412;
-        margin-bottom: 1rem;
-    }
-
-    div[data-testid="stMetric"] {
-        background: #f8fafc;
-        border: 1px solid #e2e8f0;
-        border-radius: 12px;
-        padding: 0.8rem;
-    }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
-
-st.markdown(
-    """
-    <div class="hero">
-        <h1>MWPD 多天气路面坑洞检测</h1>
-        <p>上传道路图片，自动标出疑似坑洞，并给出视觉风险提示。</p>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
+inject_theme()
 
 
-def check_api() -> dict | None:
+def check_api() -> bool:
     try:
         response = httpx.get(
             f"{API_BASE_URL}/api/v1/health",
             timeout=5.0,
         )
-        response.raise_for_status()
-        return response.json()
+        return response.status_code == 200
     except httpx.HTTPError:
-        return None
+        return False
 
 
-api_health = check_api()
+online = check_api()
+page_header(
+    "图片检测",
+    "上传道路图片，自动定位疑似坑洞并生成视觉风险提示。",
+    eyebrow="MULTI-WEATHER POTHOLE DETECTION",
+    api_online=online,
+)
 
-if api_health is None:
-    st.error(
-        "后端服务未启动。请先在另一个 PowerShell 窗口运行："
+if not online:
+    empty_state(
+        "暂时无法执行检测",
+        "后端服务未连接。请先启动 FastAPI，再刷新本页面。",
+        "!",
     )
     st.code(
         "python -m uvicorn app.main:app --reload",
@@ -125,11 +77,17 @@ if api_health is None:
     )
     st.stop()
 
-
 st.markdown(
-    '<div class="section-title">上传道路图片</div>',
+    """
+    <div class="cl-info-strip">
+        支持 JPG、JPEG 和 PNG，单张图片最大 10 MB。
+        上传内容会先执行格式与完整性校验。
+    </div>
+    """,
     unsafe_allow_html=True,
 )
+
+st.markdown('<div class="cl-section-title">上传道路图片</div>', unsafe_allow_html=True)
 
 with st.form("upload_form", clear_on_submit=False):
     left, right = st.columns([2, 1])
@@ -158,7 +116,7 @@ if submitted:
     if uploaded_file is None:
         st.warning("请先上传一张道路图片。")
     else:
-        with st.spinner("正在检测并生成结果..."):
+        with st.spinner("正在执行检测并生成标注结果..."):
             try:
                 response = httpx.post(
                     f"{API_BASE_URL}/api/v1/inspections",
@@ -206,8 +164,8 @@ if result:
     if result.get("model_name") == "mock":
         st.markdown(
             """
-            <div class="notice">
-                当前使用模拟检测器，检测框不是真实模型结果。
+            <div class="cl-info-strip" style="border-left-color:#f97316;">
+                当前使用模拟检测器，检测框不是真实模型输出。
                 该模式仅用于验证上传、风险评分和数据保存流程。
             </div>
             """,
@@ -216,37 +174,40 @@ if result:
 
     risk_level = result["risk_level"]
     risk_label = RISK_LABELS.get(risk_level, risk_level)
-    risk_color = RISK_COLORS.get(risk_level, "#6b7280")
+    risk_color = RISK_COLORS.get(risk_level, "#64748b")
 
     st.markdown(
-        '<div class="section-title">检测结果</div>',
+        '<div class="cl-section-title">检测结果</div>',
         unsafe_allow_html=True,
     )
 
-    metric_1, metric_2, metric_3 = st.columns(3)
-
-    metric_1.metric(
-        "坑洞数量",
-        result["pothole_count"],
-    )
-    metric_2.metric(
-        "整体风险",
-        risk_label,
-    )
-    metric_3.metric(
-        "图片尺寸",
-        f'{result["image_width"]} × {result["image_height"]}',
+    kpi_grid(
+        [
+            ("坑洞数量", f'{result["pothole_count"]} 个', "当前图片", False),
+            (
+                "整体风险",
+                risk_label,
+                "视觉风险提示",
+                risk_level == "high",
+            ),
+            (
+                "图片尺寸",
+                f'{result["image_width"]} × {result["image_height"]}',
+                "原始分辨率",
+                False,
+            ),
+            (
+                "审核状态",
+                "待审核",
+                "可在检测记录中处理",
+                False,
+            ),
+        ]
     )
 
     st.markdown(
         f"""
-        <div style="
-            margin: 0.8rem 0 1.2rem;
-            padding: 0.8rem 1rem;
-            border-left: 5px solid {risk_color};
-            background: #f8fafc;
-            border-radius: 8px;
-        ">
+        <div class="cl-record-summary" style="border-left:4px solid {risk_color};">
             当前图片风险等级为
             <strong style="color:{risk_color};">{risk_label}</strong>。
             该结果仅用于视觉排序，不代表真实坑洞深度或工程严重程度。
@@ -272,14 +233,17 @@ if result:
         )
 
     st.markdown(
-        '<div class="section-title">检测明细</div>',
+        '<div class="cl-section-title">检测明细</div>',
         unsafe_allow_html=True,
     )
 
     detections = result.get("detections", [])
 
     if not detections:
-        st.info("当前图片未检测到坑洞。")
+        empty_state(
+            "当前图片未检测到坑洞",
+            "记录已经保存，可以继续查看原图或返回检测记录页面。",
+        )
     else:
         rows = []
         for index, detection in enumerate(detections, start=1):
@@ -288,10 +252,7 @@ if result:
                 {
                     "序号": index,
                     "类别": "坑洞",
-                    "置信度": round(
-                        detection["confidence"],
-                        3,
-                    ),
+                    "置信度": round(detection["confidence"], 3),
                     "风险分数": detection["risk_score"],
                     "风险等级": RISK_LABELS.get(
                         detection["risk_level"],

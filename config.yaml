@@ -18,7 +18,7 @@ upload:
     - ".png"
 
 detector:
-  mode: "mock"
+  mode: "yolo"
   weights: "models/best.pt"
   class_names:
     - "pothole"

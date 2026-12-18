@@ -1,5 +1,6 @@
 import pytest
 
+from app.config import load_config
 from app.schemas import BBox
 from app.services.detector import (
     DetectorOutput,
@@ -37,7 +38,9 @@ def test_detector_output_rejects_wrong_class() -> None:
 
 
 def test_factory_uses_mock_mode() -> None:
-    detector = create_detector()
+    config = load_config().model_copy(deep=True)
+    config.detector.mode = "mock"
+    detector = create_detector(config)
     assert isinstance(detector, MockDetector)
 
 

@@ -1,0 +1,22 @@
+# 复现环境（实测）
+
+Python       3.10.22
+PyTorch      2.14.1+cu130
+torchvision  0.29.2
+ultralytics  8.4.233
+numpy        2.2.6
+opencv       opencv-python（由 ultralytics 自动安装，无需单独指定）
+PyYAML       6.x
+
+GPU          NVIDIA GeForce RTX 4090 D, 48508 MiB
+Driver       580.105.08 (CUDA 13.0)
+OS           Linux（AutoDL 容器，Ubuntu 20.04 base）
+CPU / RAM    20 核 / 90 GB
+
+训练耗时
+  79 epochs（提前停止的那次）     0.156 小时
+  200 epochs（最终模型 mwpd_yolo11s_v2）  0.380 小时
+
+说明
+- CPU 也能跑通复现，只是慢 20-40 倍；推理可以用 `--index-url https://download.pytorch.org/whl/cpu` 装 CPU 版 torch。
+- 若驱动较老（CUDA 12.x），把 torch 换成对应 cu126/cu128 轮子即可，训练结果不受影响。

@@ -1,11 +1,19 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 import csv
+import sys
 from datetime import datetime
 from io import StringIO
+from pathlib import Path
 
 import httpx
 import streamlit as st
+
+FRONTEND_DIR = Path(__file__).resolve().parents[1]
+if str(FRONTEND_DIR) not in sys.path:
+    sys.path.insert(0, str(FRONTEND_DIR))
+
+from ui_theme import empty_state, inject_theme, kpi_grid, page_header
 
 API_BASE_URL = "http://127.0.0.1:8000"
 
@@ -30,68 +38,38 @@ REVIEW_LABELS = {
     "rejected": "误检",
 }
 
+WEATHER_VALUES = {
+    "全部": None,
+    "未指定": "unknown",
+    "白天": "day",
+    "黄昏": "twilight",
+    "夜间": "night",
+    "雨天": "rain",
+}
+
+RISK_VALUES = {
+    "全部": None,
+    "未发现": "none",
+    "低风险": "low",
+    "中风险": "medium",
+    "高风险": "high",
+}
+
+REVIEW_VALUES = {
+    "全部": None,
+    "待审核": "pending",
+    "已确认": "confirmed",
+    "误检": "rejected",
+}
+
 st.set_page_config(
     page_title="数据导出",
     page_icon="📥",
     layout="wide",
+    initial_sidebar_state="expanded",
 )
 
-st.markdown(
-    """
-    <style>
-    .block-container {
-        max-width: 1180px;
-        padding-top: 1.8rem;
-        padding-bottom: 3rem;
-    }
-
-    .page-title {
-        font-size: 2rem;
-        font-weight: 750;
-        color: #0f172a;
-        margin-bottom: 0.3rem;
-    }
-
-    .page-subtitle {
-        color: #64748b;
-        margin-bottom: 1.5rem;
-    }
-
-    .export-note {
-        padding: 0.9rem 1rem;
-        border-radius: 10px;
-        background: #eff6ff;
-        border: 1px solid #93c5fd;
-        color: #1e3a8a;
-        margin: 1rem 0;
-    }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
-
-st.markdown(
-    '<div class="page-title">数据导出</div>',
-    unsafe_allow_html=True,
-)
-st.markdown(
-    """
-    <div class="page-subtitle">
-        按拍摄环境、风险等级或审核状态导出检测结果。
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
-
-st.markdown(
-    """
-    <div class="export-note">
-        导出的 CSV 中，一行代表一个检测到的坑洞。
-        Excel 可以直接打开该文件。
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
+inject_theme()
 
 
 def api_available() -> bool:
@@ -105,72 +83,71 @@ def api_available() -> bool:
         return False
 
 
-if not api_available():
-    st.error("无法连接后端服务。")
+online = api_available()
+page_header(
+    "数据导出",
+    "按拍摄环境、风险等级或审核状态导出维护清单。",
+    eyebrow="ROAD ANOMALY EXPORT",
+    api_online=online,
+)
+
+if not online:
+    empty_state(
+        "暂时无法生成导出文件",
+        "后端服务未连接。请先启动 FastAPI，再刷新本页面。",
+        "!",
+    )
     st.code(
         "python -m uvicorn app.main:app --reload",
         language="powershell",
     )
     st.stop()
 
+st.markdown(
+    """
+    <div class="cl-info-strip">
+        CSV 中一行代表一个检测到的坑洞。文件使用 UTF-8 编码，
+        可以直接用 Excel 打开。
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
 
-st.markdown("### 筛选条件")
+st.markdown('<div class="cl-section-title">筛选条件</div>', unsafe_allow_html=True)
 
 filter_col_1, filter_col_2, filter_col_3 = st.columns(3)
 
 with filter_col_1:
     weather_label = st.selectbox(
         "拍摄环境",
-        ["全部", "未指定", "白天", "黄昏", "夜间", "雨天"],
+        list(WEATHER_VALUES),
         key="export_weather",
     )
 
 with filter_col_2:
     risk_label = st.selectbox(
         "风险等级",
-        ["全部", "未发现", "低风险", "中风险", "高风险"],
+        list(RISK_VALUES),
         key="export_risk",
     )
 
 with filter_col_3:
     review_label = st.selectbox(
         "审核状态",
-        ["全部", "待审核", "已确认", "误检"],
+        list(REVIEW_VALUES),
         key="export_review",
     )
 
-WEATHER_VALUES = {
-    "未指定": "unknown",
-    "白天": "day",
-    "黄昏": "twilight",
-    "夜间": "night",
-    "雨天": "rain",
-}
-
-RISK_VALUES = {
-    "未发现": "none",
-    "低风险": "low",
-    "中风险": "medium",
-    "高风险": "high",
-}
-
-REVIEW_VALUES = {
-    "待审核": "pending",
-    "已确认": "confirmed",
-    "误检": "rejected",
-}
-
 params: dict[str, str] = {}
 
-if weather_label != "全部":
+if WEATHER_VALUES[weather_label] is not None:
     params["weather_condition"] = WEATHER_VALUES[weather_label]
 
-if risk_label != "全部":
+if RISK_VALUES[risk_label] is not None:
     params["risk_level"] = RISK_VALUES[risk_label]
 
-if review_label != "全部":
+if REVIEW_VALUES[review_label] is not None:
     params["review_status"] = REVIEW_VALUES[review_label]
-
 
 try:
     response = httpx.get(
@@ -180,30 +157,42 @@ try:
     )
     response.raise_for_status()
 except httpx.HTTPError as exc:
-    st.error(f"获取导出数据失败：{exc}")
+    empty_state("导出数据获取失败", f"接口请求出现错误：{exc}", "!")
     st.stop()
-
 
 csv_bytes = response.content
 csv_text = csv_bytes.decode("utf-8-sig")
-reader = csv.DictReader(StringIO(csv_text))
-rows = list(reader)
+rows = list(csv.DictReader(StringIO(csv_text)))
 
 if not rows:
-    st.info(
-        "当前筛选条件下没有检测数据。"
-        "没有坑洞的图片不会产生 CSV 数据行。"
+    empty_state(
+        "当前条件下没有可导出的数据",
+        "请先完成图片检测，或调整拍摄环境、风险和审核状态筛选条件。",
     )
     st.stop()
 
-st.success(f"共找到 {len(rows)} 条坑洞检测记录。")
+unique_inspection_count = len({row["inspection_id"] for row in rows})
+high_risk_count = sum(
+    1 for row in rows if row["risk_level"] == "high"
+)
+confirmed_count = sum(
+    1 for row in rows if row["review_status"] == "confirmed"
+)
 
+kpi_grid(
+    [
+        ("检测记录", unique_inspection_count, "去重后的图片任务", False),
+        ("坑洞数据行", len(rows), "每行对应一个坑洞", False),
+        ("高风险坑洞", high_risk_count, "建议优先处理", True),
+        ("已确认记录", confirmed_count, "人工审核通过", False),
+    ]
+)
 
 preview_rows = []
 for row in rows[:100]:
     preview_rows.append(
         {
-            "记录 ID": row["inspection_id"],
+            "记录 ID": row["inspection_id"][:8],
             "原始图片": row["original_filename"],
             "拍摄环境": WEATHER_LABELS.get(
                 row["weather_condition"],
@@ -227,20 +216,18 @@ for row in rows[:100]:
         }
     )
 
-st.markdown("### 数据预览")
-st.caption(
-    f"最多预览前 100 行；实际导出包含全部 {len(rows)} 行。"
-)
+st.markdown('<div class="cl-section-title">数据预览</div>', unsafe_allow_html=True)
+st.caption(f"最多预览前 100 行；实际导出包含全部 {len(rows)} 行。")
 st.dataframe(
     preview_rows,
     use_container_width=True,
     hide_index=True,
 )
 
-
 timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
 filename = f"mwpd_detections_{timestamp}.csv"
 
+st.markdown('<div class="cl-section-title">下载文件</div>', unsafe_allow_html=True)
 st.download_button(
     label="下载完整 CSV",
     data=csv_bytes,
@@ -250,7 +237,7 @@ st.download_button(
     use_container_width=True,
 )
 
-with st.expander("查看 CSV 字段"):
+with st.expander("查看 CSV 字段说明"):
     st.code(
         "\n".join(
             [

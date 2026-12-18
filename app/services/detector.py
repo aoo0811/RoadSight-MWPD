@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
@@ -9,6 +10,10 @@ from PIL import Image
 
 from app.config import AppConfig, load_config, resolve_project_path
 from app.schemas import BBox
+
+VENDOR_DIR = Path(__file__).resolve().parents[2] / "vendor"
+if VENDOR_DIR.is_dir() and str(VENDOR_DIR) not in sys.path:
+    sys.path.insert(0, str(VENDOR_DIR))
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,7 +76,7 @@ class YoloDetector:
             from ultralytics import YOLO
         except ImportError as exc:
             raise ImportError(
-                "缺少 ultralytics，请安装 requirements-model.txt"
+                "缺少 ultralytics，请将安装包解压到 vendor 目录"
             ) from exc
 
         self.model = YOLO(str(self.weights_path))

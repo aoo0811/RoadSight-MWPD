@@ -51,3 +51,11 @@ data/*.tar.gz
 !storage/uploads/.gitkeep
 !storage/annotated/.gitkeep
 !data/demo_inputs/.gitkeep
+
+# Local dataset and runtime files
+reproduce_mwpd/dataset/mwpd/images/
+reproduce_mwpd/dataset/mwpd/labels/
+reproduce_mwpd/dataset/mwpd/annotations/
+storage/.ultralytics/
+ultralytics-*.whl
+data/demo_inputs/*.jpg
