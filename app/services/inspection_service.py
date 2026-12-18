@@ -20,6 +20,13 @@ from app.services.risk import RiskScorer
 from app.storage import build_annotated_path, store_uploaded_image
 
 
+def _unlink_quietly(path: Path) -> None:
+    try:
+        path.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
 def process_inspection(
     source: BinaryIO,
     original_filename: str,
@@ -117,10 +124,13 @@ def process_inspection(
     try:
         db.add(inspection)
         db.commit()
-        db.refresh(inspection)
     except Exception:
         db.rollback()
+        _unlink_quietly(stored_image.path)
+        _unlink_quietly(annotated_path)
         raise
+
+    db.refresh(inspection)
 
     return InspectionResponse(
         id=inspection.id,
