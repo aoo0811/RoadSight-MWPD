@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends
 
 from app.config import AppConfig, load_config, resolve_project_path
 from app.schemas import ModelStatusResponse
+from app.services.detector import create_detector
 
 router = APIRouter(
     prefix="/api/v1/model",
@@ -55,10 +56,26 @@ def get_model_status(
             model_hash=None,
         )
 
+    try:
+        detector = create_detector(config)
+    except (FileNotFoundError, ImportError, ValueError):
+        return ModelStatusResponse(
+            available=False,
+            model_path=str(weights_path),
+            class_names=detector_config.class_names,
+            input_size=detector_config.input_size,
+            model_hash=calculate_sha256(weights_path),
+        )
+
+    actual_names = [
+        name
+        for _, name in sorted(detector.class_names.items())
+    ]
+
     return ModelStatusResponse(
         available=True,
         model_path=str(weights_path),
-        class_names=detector_config.class_names,
+        class_names=actual_names,
         input_size=detector_config.input_size,
         model_hash=calculate_sha256(weights_path),
     )

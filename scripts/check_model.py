@@ -2,10 +2,16 @@
 
 import argparse
 import hashlib
+import sys
 from pathlib import Path
 from typing import Any
 
 import yaml
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+VENDOR_DIR = PROJECT_ROOT / "vendor"
+if VENDOR_DIR.is_dir() and str(VENDOR_DIR) not in sys.path:
+    sys.path.insert(0, str(VENDOR_DIR))
 
 EXPECTED_NAMES = {0: "pothole"}
 

@@ -5,6 +5,7 @@ from app.schemas import BBox
 from app.services.detector import (
     DetectorOutput,
     MockDetector,
+    YoloDetector,
     create_detector,
 )
 
@@ -45,12 +46,37 @@ def test_factory_uses_mock_mode() -> None:
 
 
 def test_yolo_detector_rejects_missing_weights(tmp_path) -> None:
-    from app.config import load_config
-    from app.services.detector import YoloDetector
-
     config = load_config().model_copy(deep=True)
     config.detector.mode = "yolo"
     config.detector.weights = tmp_path / "missing.pt"
 
     with pytest.raises(FileNotFoundError):
         YoloDetector(config)
+
+
+def test_yolo_predict_stretches_input_to_configured_size(tmp_path) -> None:
+    from PIL import Image
+
+    image_path = tmp_path / "wide.jpg"
+    Image.new("RGB", (800, 400), color=(100, 100, 100)).save(
+        image_path,
+        format="JPEG",
+    )
+
+    captured_shapes: list[tuple[int, int, int]] = []
+
+    class FakeModel:
+        def predict(self, *, source, **_kwargs):
+            captured_shapes.append(source.shape)
+            return []
+
+    detector = object.__new__(YoloDetector)
+    detector.model = FakeModel()
+    detector.input_size = 640
+    detector.confidence_threshold = 0.25
+    detector.nms_iou = 0.5
+    detector.min_box_px = 24
+    detector.pothole_class_ids = {0}
+
+    assert detector.predict(image_path) == []
+    assert captured_shapes == [(640, 640, 3)]

@@ -121,7 +121,12 @@ class YoloDetector:
             raise FileNotFoundError(f"图片不存在：{path}")
 
         with Image.open(path) as source:
-            rgb_image = source.convert("RGB")
+            # 训练图片被直接拉伸到 input_size × input_size，
+            # 推理阶段保持相同预处理，避免训练与使用时的尺度偏差。
+            rgb_image = source.convert("RGB").resize(
+                (self.input_size, self.input_size),
+                Image.Resampling.BILINEAR,
+            )
             width, height = rgb_image.size
             image_array = np.asarray(
                 rgb_image,
@@ -193,6 +198,9 @@ class YoloDetector:
         return outputs
 
 
+_YOLO_DETECTOR_CACHE: dict[tuple[object, ...], YoloDetector] = {}
+
+
 def create_detector(
     config: AppConfig | None = None,
 ) -> DetectorProtocol:
@@ -202,7 +210,20 @@ def create_detector(
         return MockDetector()
 
     if active_config.detector.mode == "yolo":
-        return YoloDetector(active_config)
+        detector_config = active_config.detector
+        cache_key = (
+            str(resolve_project_path(detector_config.weights)),
+            tuple(detector_config.class_names),
+            detector_config.confidence_threshold,
+            detector_config.nms_iou,
+            detector_config.input_size,
+            detector_config.min_box_px,
+        )
+        detector = _YOLO_DETECTOR_CACHE.get(cache_key)
+        if detector is None:
+            detector = YoloDetector(active_config)
+            _YOLO_DETECTOR_CACHE[cache_key] = detector
+        return detector
 
     raise ValueError(
         f"未知检测器模式：{active_config.detector.mode}"
