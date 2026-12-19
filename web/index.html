@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="路巡智检：多天气道路坑洞检测、人工复核与维护清单导出系统"
+    />
+    <title>路巡智检 · 道路坑洞检测与复核</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">⌁</div>
+          <div>
+            <strong>路巡智检</strong>
+            <span>ROAD VISION</span>
+          </div>
+        </div>
+
+        <nav class="nav" aria-label="主导航">
+          <button class="nav-item active" data-view="dashboard" type="button">
+            <span class="nav-icon">▦</span>
+            <span>项目总览</span>
+          </button>
+          <button class="nav-item" data-view="detect" type="button">
+            <span class="nav-icon">⌗</span>
+            <span>图片检测</span>
+          </button>
+          <button class="nav-item" data-view="records" type="button">
+            <span class="nav-icon">▤</span>
+            <span>检测记录</span>
+          </button>
+          <button class="nav-item" data-view="export" type="button">
+            <span class="nav-icon">⇩</span>
+            <span>数据导出</span>
+          </button>
+        </nav>
+
+        <div class="sidebar-foot">
+          <div class="model-status" id="model-status">
+            <span class="status-dot loading"></span>
+            <div>
+              <strong>模型检查中</strong>
+              <small>正在读取模型状态</small>
+            </div>
+          </div>
+          <a
+            class="github-link"
+            href="https://github.com/aoo0811/RoadSight-MWPD"
+            target="_blank"
+            rel="noreferrer"
+          >
+            GitHub 项目仓库 ↗
+          </a>
+        </div>
+      </aside>
+
+      <div class="mobile-bar">
+        <div class="brand compact">
+          <div class="brand-mark" aria-hidden="true">⌁</div>
+          <strong>路巡智检</strong>
+        </div>
+        <button id="mobile-menu" class="icon-button" type="button" aria-label="打开导航">
+          ☰
+        </button>
+      </div>
+
+      <main class="main">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow" id="page-eyebrow">ROAD ANOMALY MANAGEMENT</p>
+            <h1 id="page-title">项目总览</h1>
+            <p class="page-subtitle" id="page-subtitle">
+              查看检测规模、风险分布和最近记录。
+            </p>
+          </div>
+          <div class="connection-pill" id="connection-pill">
+            <span class="status-dot"></span>
+            正在连接后端
+          </div>
+        </header>
+
+        <section class="view active" id="view-dashboard">
+          <div class="hero-panel">
+            <div>
+              <span class="hero-kicker">MULTI-WEATHER POTHOLE DETECTION</span>
+              <h2>把每一张道路图片<br />变成可复核的维护记录</h2>
+              <p>
+                自动检测坑洞、提示视觉风险、支持人工复核，并生成可筛选的维护清单。
+              </p>
+              <button class="primary-button" data-jump="detect" type="button">
+                开始一次图片检测
+              </button>
+            </div>
+            <div class="hero-orbit" aria-hidden="true">
+              <div class="orbit-ring ring-one"></div>
+              <div class="orbit-ring ring-two"></div>
+              <div class="orbit-core">
+                <span>YOLO</span>
+                <strong>11s</strong>
+              </div>
+              <span class="orbit-chip chip-a">多天气</span>
+              <span class="orbit-chip chip-b">人工复核</span>
+              <span class="orbit-chip chip-c">CSV 导出</span>
+            </div>
+          </div>
+
+          <div class="section-heading">
+            <div>
+              <span class="section-kicker">QUICK OVERVIEW</span>
+              <h2>核心指标</h2>
+            </div>
+            <span class="muted" id="dashboard-updated">等待读取数据</span>
+          </div>
+          <div class="kpi-grid" id="dashboard-kpis"></div>
+
+          <div class="dashboard-grid">
+            <article class="panel">
+              <div class="panel-head">
+                <div>
+                  <span class="panel-kicker">RISK LEVEL</span>
+                  <h3>风险等级分布</h3>
+                </div>
+                <span class="panel-note">全部记录</span>
+              </div>
+              <div class="bars" id="risk-chart"></div>
+            </article>
+            <article class="panel">
+              <div class="panel-head">
+                <div>
+                  <span class="panel-kicker">WEATHER</span>
+                  <h3>拍摄环境分布</h3>
+                </div>
+                <span class="panel-note">全部记录</span>
+              </div>
+              <div class="bars" id="weather-chart"></div>
+            </article>
+          </div>
+
+          <article class="panel recent-panel">
+            <div class="panel-head">
+              <div>
+                <span class="panel-kicker">LATEST RECORDS</span>
+                <h3>最近检测记录</h3>
+              </div>
+              <button class="text-button" data-jump="records" type="button">
+                查看全部 →
+              </button>
+            </div>
+            <div id="recent-records" class="record-cards"></div>
+          </article>
+        </section>
+
+        <section class="view" id="view-detect">
+          <div class="detect-layout">
+            <article class="panel upload-panel">
+              <div class="panel-head">
+                <div>
+                  <span class="panel-kicker">IMAGE INPUT</span>
+                  <h3>上传道路图片</h3>
+                </div>
+                <span class="soft-tag">JPG / PNG · 最大 10 MB</span>
+              </div>
+
+              <form id="detect-form">
+                <label class="dropzone" id="dropzone" for="image-input">
+                  <input
+                    id="image-input"
+                    name="image"
+                    type="file"
+                    accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+                    hidden
+                  />
+                  <div class="dropzone-icon">⇧</div>
+                  <strong>拖放图片到这里，或点击选择</strong>
+                  <span>系统将自动检查图片格式、大小和完整性</span>
+                  <div class="file-chip" id="file-chip" hidden></div>
+                </label>
+
+                <img id="upload-preview" class="upload-preview" alt="" hidden />
+
+                <div class="form-row">
+                  <div class="field grow">
+                    <label for="weather-select">拍摄环境</label>
+                    <select id="weather-select" name="weather_condition">
+                      <option value="unknown">未指定</option>
+                      <option value="day">白天</option>
+                      <option value="twilight">黄昏</option>
+                      <option value="night">夜间</option>
+                      <option value="rain">雨天</option>
+                    </select>
+                  </div>
+                  <button class="primary-button submit-button" id="detect-button" type="submit">
+                    开始检测
+                  </button>
+                </div>
+                <p class="form-error" id="detect-error" role="alert" hidden></p>
+              </form>
+
+              <div class="process-note">
+                <span>01</span>
+                <p>校验并拉伸到 640×640</p>
+                <span>02</span>
+                <p>YOLO 检测 pothole</p>
+                <span>03</span>
+                <p>评分、画框并保存</p>
+              </div>
+            </article>
+
+            <aside class="panel detect-guide">
+              <span class="panel-kicker">HOW IT WORKS</span>
+              <h3>检测后会发生什么？</h3>
+              <ol class="guide-list">
+                <li>
+                  <b>模型发现疑似坑洞</b>
+                  <span>返回边界框、置信度和坑洞数量。</span>
+                </li>
+                <li>
+                  <b>系统生成视觉风险</b>
+                  <span>结合检测框面积和置信度，用于结果提示，不代表真实深度。</span>
+                </li>
+                <li>
+                  <b>结果可复核、可导出</b>
+                  <span>记录保存到数据库，可在检测记录页人工确认或标记误检。</span>
+                </li>
+              </ol>
+            </aside>
+          </div>
+
+          <div class="result-section" id="result-section" hidden>
+            <div class="section-heading">
+              <div>
+                <span class="section-kicker">DETECTION RESULT</span>
+                <h2>检测结果</h2>
+              </div>
+              <span class="muted" id="result-record-id"></span>
+            </div>
+
+            <div class="notice" id="mock-notice" hidden>
+              当前使用模拟检测器，检测框不是真实模型输出。
+            </div>
+            <div class="kpi-grid result-kpis" id="result-kpis"></div>
+            <div class="risk-banner" id="risk-banner"></div>
+
+            <div class="image-compare-grid">
+              <figure class="image-card">
+                <figcaption>原始图片</figcaption>
+                <img id="result-original-image" alt="上传的原始道路图片" />
+              </figure>
+              <figure class="image-card accent">
+                <figcaption>检测结果图</figcaption>
+                <img id="result-annotated-image" alt="带坑洞检测框的结果图片" />
+              </figure>
+            </div>
+
+            <article class="panel">
+              <div class="panel-head">
+                <div>
+                  <span class="panel-kicker">BOUNDING BOXES</span>
+                  <h3>检测明细</h3>
+                </div>
+                <span class="panel-note" id="result-detection-count"></span>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>序号</th>
+                      <th>类别</th>
+                      <th>置信度</th>
+                      <th>风险分数</th>
+                      <th>风险等级</th>
+                      <th>X1</th>
+                      <th>Y1</th>
+                      <th>X2</th>
+                      <th>Y2</th>
+                    </tr>
+                  </thead>
+                  <tbody id="result-detection-body"></tbody>
+                </table>
+              </div>
+            </article>
+
+            <article class="panel technical-panel">
+              <div class="panel-head">
+                <div>
+                  <span class="panel-kicker">TECHNICAL INFO</span>
+                  <h3>技术信息</h3>
+                </div>
+              </div>
+              <div class="detail-metrics" id="result-technical"></div>
+            </article>
+          </div>
+        </section>
+
+        <section class="view" id="view-records">
+          <div class="kpi-grid" id="records-kpis"></div>
+
+          <article class="panel filter-panel">
+            <div class="panel-head">
+              <div>
+                <span class="panel-kicker">FILTERS</span>
+                <h3>筛选检测记录</h3>
+              </div>
+              <button class="text-button" id="records-reset" type="button">重置条件</button>
+            </div>
+            <form id="records-filter-form" class="filter-grid">
+              <div class="field">
+                <label for="records-weather">拍摄环境</label>
+                <select id="records-weather">
+                  <option value="">全部</option>
+                  <option value="unknown">未指定</option>
+                  <option value="day">白天</option>
+                  <option value="twilight">黄昏</option>
+                  <option value="night">夜间</option>
+                  <option value="rain">雨天</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="records-risk">风险等级</label>
+                <select id="records-risk">
+                  <option value="">全部</option>
+                  <option value="none">未发现</option>
+                  <option value="low">低风险</option>
+                  <option value="medium">中风险</option>
+                  <option value="high">高风险</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="records-review">审核状态</label>
+                <select id="records-review">
+                  <option value="">全部</option>
+                  <option value="pending">待审核</option>
+                  <option value="confirmed">已确认</option>
+                  <option value="rejected">误检</option>
+                </select>
+              </div>
+              <button class="primary-button" type="submit">应用筛选</button>
+            </form>
+          </article>
+
+          <div class="records-layout">
+            <article class="panel records-list-panel">
+              <div class="panel-head">
+                <div>
+                  <span class="panel-kicker">RECORDS</span>
+                  <h3>检测记录</h3>
+                </div>
+                <span class="panel-note" id="records-total"></span>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table record-table">
+                  <thead>
+                    <tr>
+                      <th>缩略图</th>
+                      <th>文件 / 时间</th>
+                      <th>环境</th>
+                      <th>风险</th>
+                      <th>审核</th>
+                    </tr>
+                  </thead>
+                  <tbody id="records-body"></tbody>
+                </table>
+              </div>
+              <div class="empty-state" id="records-empty" hidden>
+                <div class="empty-icon">⌕</div>
+                <strong>没有符合条件的记录</strong>
+                <span>调整筛选条件，或先上传一张道路图片。</span>
+              </div>
+              <div class="pagination" id="records-pagination">
+                <button class="secondary-button" id="records-prev" type="button">← 上一页</button>
+                <span id="records-page-label">第 1 / 1 页</span>
+                <button class="secondary-button" id="records-next" type="button">下一页 →</button>
+              </div>
+            </article>
+
+            <article class="panel record-detail" id="record-detail">
+              <div class="empty-state">
+                <div class="empty-icon">◎</div>
+                <strong>请选择一条检测记录</strong>
+                <span>点击左侧记录查看原图、检测框与人工审核。</span>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section class="view" id="view-export">
+          <div class="export-hero">
+            <div>
+              <span class="section-kicker">CSV EXPORT</span>
+              <h2>筛选、预览并导出维护清单</h2>
+              <p>一行代表一个检测到的坑洞；审核统计按检测记录去重。</p>
+            </div>
+            <div class="export-icon" aria-hidden="true">⇩</div>
+          </div>
+
+          <article class="panel filter-panel">
+            <div class="filter-grid export-filter-grid">
+              <div class="field">
+                <label for="export-weather">拍摄环境</label>
+                <select id="export-weather">
+                  <option value="">全部</option>
+                  <option value="unknown">未指定</option>
+                  <option value="day">白天</option>
+                  <option value="twilight">黄昏</option>
+                  <option value="night">夜间</option>
+                  <option value="rain">雨天</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="export-risk">风险等级</label>
+                <select id="export-risk">
+                  <option value="">全部</option>
+                  <option value="none">未发现</option>
+                  <option value="low">低风险</option>
+                  <option value="medium">中风险</option>
+                  <option value="high">高风险</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="export-review">审核状态</label>
+                <select id="export-review">
+                  <option value="">全部</option>
+                  <option value="pending">待审核</option>
+                  <option value="confirmed">已确认</option>
+                  <option value="rejected">误检</option>
+                </select>
+              </div>
+              <button class="primary-button" id="export-refresh" type="button">刷新预览</button>
+            </div>
+          </article>
+
+          <div class="kpi-grid" id="export-kpis"></div>
+
+          <article class="panel">
+            <div class="panel-head">
+              <div>
+                <span class="panel-kicker">PREVIEW</span>
+                <h3>导出数据预览</h3>
+              </div>
+              <span class="panel-note" id="export-caption"></span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>记录 ID</th>
+                    <th>原始图片</th>
+                    <th>环境</th>
+                    <th>坑洞数</th>
+                    <th>图片风险</th>
+                    <th>审核</th>
+                    <th>置信度</th>
+                    <th>坑洞风险分</th>
+                  </tr>
+                </thead>
+                <tbody id="export-preview-body"></tbody>
+              </table>
+            </div>
+            <div class="empty-state" id="export-empty" hidden>
+              <div class="empty-icon">⇩</div>
+              <strong>当前条件下没有可导出的数据</strong>
+              <span>请调整筛选条件，或先完成图片检测。</span>
+            </div>
+          </article>
+
+          <div class="download-bar">
+            <div>
+              <strong>完整 CSV 文件</strong>
+              <span>UTF-8 编码，可直接用 Excel 打开。</span>
+            </div>
+            <button class="primary-button" id="download-csv" type="button">
+              下载完整 CSV
+            </button>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <div class="loading-overlay" id="loading-overlay" hidden>
+      <div class="loading-card">
+        <span class="spinner"></span>
+        <strong>正在处理，请稍候…</strong>
+      </div>
+    </div>
+
+    <script src="./app.js" defer></script>
+  </body>
+</html>

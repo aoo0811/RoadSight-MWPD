@@ -171,12 +171,38 @@ def get_inspection_stats(
         db.scalar(select(func.sum(Inspection.pothole_count))) or 0
     )
 
+    risk_counts = _group_counts(db, Inspection.risk_level)
+    weather_counts = _group_counts(db, Inspection.weather_condition)
+    review_counts = _group_counts(db, Inspection.review_status)
+
     return InspectionStatsResponse(
         total=total,
         high_risk=high_risk,
         pending_review=pending_review,
         pothole_total=pothole_total,
+        risk_distribution={
+            level.value: risk_counts.get(level.value, 0)
+            for level in RiskLevel
+        },
+        weather_distribution={
+            condition.value: weather_counts.get(condition.value, 0)
+            for condition in WeatherCondition
+        },
+        review_distribution={
+            status.value: review_counts.get(status.value, 0)
+            for status in ReviewStatus
+        },
     )
+
+
+def _group_counts(db: Session, column) -> dict[str, int]:
+    rows = db.execute(
+        select(column, func.count(Inspection.id)).group_by(column)
+    ).all()
+    return {
+        str(value): int(count)
+        for value, count in rows
+    }
 
 
 def review_inspection(

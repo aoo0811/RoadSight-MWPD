@@ -87,6 +87,9 @@ class InspectionStatsResponse(ApiModel):
     high_risk: int = Field(ge=0)
     pending_review: int = Field(ge=0)
     pothole_total: int = Field(ge=0)
+    risk_distribution: dict[str, int] = Field(default_factory=dict)
+    weather_distribution: dict[str, int] = Field(default_factory=dict)
+    review_distribution: dict[str, int] = Field(default_factory=dict)
 
 
 class ReviewRequest(ApiModel):

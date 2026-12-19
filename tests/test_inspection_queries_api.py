@@ -121,6 +121,24 @@ def test_inspection_stats(api_client) -> None:
         "high_risk": 1,
         "pending_review": 1,
         "pothole_total": 1,
+        "risk_distribution": {
+            "none": 0,
+            "low": 0,
+            "medium": 0,
+            "high": 1,
+        },
+        "weather_distribution": {
+            "unknown": 0,
+            "day": 0,
+            "twilight": 0,
+            "night": 1,
+            "rain": 0,
+        },
+        "review_distribution": {
+            "pending": 1,
+            "confirmed": 0,
+            "rejected": 0,
+        },
     }
 
 
