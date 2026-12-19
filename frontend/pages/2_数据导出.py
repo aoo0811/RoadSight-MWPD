@@ -175,8 +175,12 @@ unique_inspection_count = len({row["inspection_id"] for row in rows})
 high_risk_count = sum(
     1 for row in rows if row["risk_level"] == "high"
 )
-confirmed_count = sum(
-    1 for row in rows if row["review_status"] == "confirmed"
+confirmed_count = len(
+    {
+        row["inspection_id"]
+        for row in rows
+        if row["review_status"] == "confirmed"
+    }
 )
 
 kpi_grid(

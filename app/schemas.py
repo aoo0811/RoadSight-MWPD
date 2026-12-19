@@ -82,6 +82,13 @@ class InspectionResponse(ApiModel):
     detections: list[DetectionItem] = Field(default_factory=list)
 
 
+class InspectionStatsResponse(ApiModel):
+    total: int = Field(ge=0)
+    high_risk: int = Field(ge=0)
+    pending_review: int = Field(ge=0)
+    pothole_total: int = Field(ge=0)
+
+
 class ReviewRequest(ApiModel):
     review_status: ReviewStatus
     review_note: str | None = Field(default=None, max_length=1000)

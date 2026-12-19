@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.config import AppConfig, load_config, resolve_project_path
@@ -11,6 +11,7 @@ from app.schemas import (
     BBox,
     DetectionItem,
     InspectionResponse,
+    InspectionStatsResponse,
     ReviewStatus,
     RiskLevel,
     WeatherCondition,
@@ -83,7 +84,33 @@ def list_inspections(
     limit: int = 100,
     offset: int = 0,
 ) -> list[InspectionResponse]:
-    statement = _with_detections()
+    statement = _apply_filters(
+        _with_detections(),
+        weather_condition=weather_condition,
+        risk_level=risk_level,
+        review_status=review_status,
+    )
+
+    statement = (
+        statement
+        .order_by(Inspection.created_at.desc())
+        .offset(offset)
+        .limit(limit)
+    )
+
+    inspections = db.scalars(statement).all()
+    return [
+        inspection_to_response(inspection)
+        for inspection in inspections
+    ]
+
+
+def _apply_filters(
+    statement,
+    weather_condition: WeatherCondition | None = None,
+    risk_level: RiskLevel | None = None,
+    review_status: ReviewStatus | None = None,
+):
 
     if weather_condition is not None:
         statement = statement.where(
@@ -100,18 +127,56 @@ def list_inspections(
             Inspection.review_status == review_status.value
         )
 
-    statement = (
-        statement
-        .order_by(Inspection.created_at.desc())
-        .offset(offset)
-        .limit(limit)
+    return statement
+
+
+def count_inspections(
+    db: Session,
+    weather_condition: WeatherCondition | None = None,
+    risk_level: RiskLevel | None = None,
+    review_status: ReviewStatus | None = None,
+) -> int:
+    statement = _apply_filters(
+        select(func.count(Inspection.id)),
+        weather_condition=weather_condition,
+        risk_level=risk_level,
+        review_status=review_status,
+    )
+    return int(db.scalar(statement) or 0)
+
+
+def get_inspection_stats(
+    db: Session,
+) -> InspectionStatsResponse:
+    total = int(
+        db.scalar(select(func.count(Inspection.id))) or 0
+    )
+    high_risk = int(
+        db.scalar(
+            select(func.count(Inspection.id)).where(
+                Inspection.risk_level == RiskLevel.HIGH.value
+            )
+        )
+        or 0
+    )
+    pending_review = int(
+        db.scalar(
+            select(func.count(Inspection.id)).where(
+                Inspection.review_status == ReviewStatus.PENDING.value
+            )
+        )
+        or 0
+    )
+    pothole_total = int(
+        db.scalar(select(func.sum(Inspection.pothole_count))) or 0
     )
 
-    inspections = db.scalars(statement).all()
-    return [
-        inspection_to_response(inspection)
-        for inspection in inspections
-    ]
+    return InspectionStatsResponse(
+        total=total,
+        high_risk=high_risk,
+        pending_review=pending_review,
+        pothole_total=pothole_total,
+    )
 
 
 def review_inspection(

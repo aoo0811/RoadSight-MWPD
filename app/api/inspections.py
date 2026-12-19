@@ -14,6 +14,7 @@ from app.config import AppConfig, load_config
 from app.database import get_db
 from app.schemas import (
     InspectionResponse,
+    InspectionStatsResponse,
     ReviewRequest,
     ReviewStatus,
     RiskLevel,
@@ -21,8 +22,10 @@ from app.schemas import (
 )
 from app.services.detector import DetectorProtocol, create_detector
 from app.services.inspection_query import (
+    count_inspections,
     delete_inspection,
     get_inspection,
+    get_inspection_stats,
     list_inspections,
     review_inspection,
 )
@@ -90,6 +93,7 @@ def create_inspection(
     response_model=list[InspectionResponse],
 )
 def get_inspection_list(
+    response: Response,
     weather_condition: WeatherCondition | None = Query(default=None),
     risk_level: RiskLevel | None = Query(default=None),
     review_status: ReviewStatus | None = Query(default=None),
@@ -97,6 +101,14 @@ def get_inspection_list(
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
 ) -> list[InspectionResponse]:
+    total = count_inspections(
+        db=db,
+        weather_condition=weather_condition,
+        risk_level=risk_level,
+        review_status=review_status,
+    )
+    response.headers["X-Total-Count"] = str(total)
+
     return list_inspections(
         db=db,
         weather_condition=weather_condition,
@@ -105,6 +117,16 @@ def get_inspection_list(
         limit=limit,
         offset=offset,
     )
+
+
+@router.get(
+    "/stats",
+    response_model=InspectionStatsResponse,
+)
+def get_inspection_statistics(
+    db: Session = Depends(get_db),
+) -> InspectionStatsResponse:
+    return get_inspection_stats(db)
 
 
 @router.get(

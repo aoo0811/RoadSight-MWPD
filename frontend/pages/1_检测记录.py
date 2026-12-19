@@ -14,6 +14,7 @@ if str(FRONTEND_DIR) not in sys.path:
 from ui_theme import badge, empty_state, inject_theme, kpi_grid, page_header
 
 API_BASE_URL = "http://127.0.0.1:8000"
+PAGE_SIZE = 50
 
 WEATHER_LABELS = {
     "unknown": "未指定",
@@ -102,13 +103,12 @@ if not online:
 
 
 try:
-    all_response = httpx.get(
-        f"{API_BASE_URL}/api/v1/inspections",
-        params={"limit": 200, "offset": 0},
+    stats_response = httpx.get(
+        f"{API_BASE_URL}/api/v1/inspections/stats",
         timeout=15.0,
     )
-    all_response.raise_for_status()
-    all_records = all_response.json()
+    stats_response.raise_for_status()
+    stats = stats_response.json()
 except httpx.HTTPError as exc:
     empty_state(
         "检测记录加载失败",
@@ -120,25 +120,10 @@ except httpx.HTTPError as exc:
 
 kpi_grid(
     [
-        ("累计检测", len(all_records), "已保存记录", False),
-        (
-            "高风险记录",
-            sum(1 for item in all_records if item["risk_level"] == "high"),
-            "建议优先复核",
-            True,
-        ),
-        (
-            "待人工审核",
-            sum(1 for item in all_records if item["review_status"] == "pending"),
-            "确认或标记误检",
-            False,
-        ),
-        (
-            "识别坑洞",
-            sum(int(item["pothole_count"]) for item in all_records),
-            "所有图片合计",
-            False,
-        ),
+        ("累计检测", stats["total"], "全部已保存记录", False),
+        ("高风险记录", stats["high_risk"], "建议优先复核", True),
+        ("待人工审核", stats["pending_review"], "确认或标记误检", False),
+        ("识别坑洞", stats["pothole_total"], "所有图片合计", False),
     ]
 )
 
@@ -155,21 +140,66 @@ with filter_col_2:
 with filter_col_3:
     review_label = st.selectbox("审核状态", list(REVIEW_VALUES))
 
-params: dict[str, str | int] = {"limit": 200, "offset": 0}
+filter_params: dict[str, str] = {}
 
 if WEATHER_VALUES[weather_label] is not None:
-    params["weather_condition"] = WEATHER_VALUES[weather_label]
+    filter_params["weather_condition"] = WEATHER_VALUES[weather_label]
 
 if RISK_VALUES[risk_label] is not None:
-    params["risk_level"] = RISK_VALUES[risk_label]
+    filter_params["risk_level"] = RISK_VALUES[risk_label]
 
 if REVIEW_VALUES[review_label] is not None:
-    params["review_status"] = REVIEW_VALUES[review_label]
+    filter_params["review_status"] = REVIEW_VALUES[review_label]
+
+try:
+    probe_response = httpx.get(
+        f"{API_BASE_URL}/api/v1/inspections",
+        params={
+            **filter_params,
+            "limit": 1,
+            "offset": 0,
+        },
+        timeout=15.0,
+    )
+    probe_response.raise_for_status()
+except httpx.HTTPError as exc:
+    empty_state("筛选失败", f"无法读取筛选结果：{exc}", "!")
+    st.stop()
+
+total_records = int(
+    probe_response.headers.get(
+        "X-Total-Count",
+        len(probe_response.json()),
+    )
+)
+
+if total_records == 0:
+    empty_state(
+        "没有符合条件的记录",
+        "尝试调整拍摄环境、风险等级或审核状态筛选条件。",
+    )
+    st.stop()
+
+total_pages = max(
+    1,
+    (total_records + PAGE_SIZE - 1) // PAGE_SIZE,
+)
+page = st.number_input(
+    "页码",
+    min_value=1,
+    max_value=total_pages,
+    value=1,
+    step=1,
+)
 
 try:
     filtered_response = httpx.get(
         f"{API_BASE_URL}/api/v1/inspections",
-        params=params,
+        params={
+            **filter_params,
+            "limit": PAGE_SIZE,
+            "offset": (int(page) - 1) * PAGE_SIZE,
+        },
         timeout=15.0,
     )
     filtered_response.raise_for_status()
@@ -178,16 +208,13 @@ except httpx.HTTPError as exc:
     empty_state("筛选失败", f"无法读取筛选结果：{exc}", "!")
     st.stop()
 
-if not records:
-    empty_state(
-        "没有符合条件的记录",
-        "尝试调整拍摄环境、风险等级或审核状态筛选条件。",
-    )
-    st.stop()
+st.caption(
+    f"共找到 {total_records} 条检测记录，"
+    f"当前第 {int(page)} / {total_pages} 页"
+)
 
-st.caption(f"共找到 {len(records)} 条检测记录")
-
-option_labels: dict[str, dict] = {}
+records_by_id: dict[str, dict] = {}
+record_labels: dict[str, str] = {}
 for record in records:
     risk = RISK_LABELS.get(record["risk_level"], record["risk_level"])
     review = REVIEW_LABELS.get(
@@ -200,13 +227,15 @@ for record in records:
         f'{WEATHER_LABELS.get(record["weather_condition"], record["weather_condition"])}  |  '
         f"{risk}  |  {review}"
     )
-    option_labels[label] = record
+    records_by_id[record["id"]] = record
+    record_labels[record["id"]] = label
 
-selected_label = st.selectbox(
+selected_id = st.selectbox(
     "选择一条检测记录",
-    options=list(option_labels),
+    options=list(records_by_id),
+    format_func=lambda record_id: record_labels[record_id],
 )
-record = option_labels[selected_label]
+record = records_by_id[selected_id]
 
 st.markdown(
     f"""

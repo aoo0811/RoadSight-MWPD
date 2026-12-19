@@ -36,6 +36,17 @@ RISK_COLORS = {
     "high": "#b91c1c",
 }
 
+WEATHER_DISPLAY = {
+    value: label
+    for label, value in WEATHER_LABELS.items()
+}
+
+REVIEW_LABELS = {
+    "pending": "待审核",
+    "confirmed": "已确认",
+    "rejected": "误检",
+}
+
 st.set_page_config(
     page_title="MWPD 路面坑洞检测",
     page_icon="🛣️",
@@ -113,6 +124,8 @@ with st.form("upload_form", clear_on_submit=False):
     )
 
 if submitted:
+    # 新请求开始时移除上一次结果，失败时不再显示旧图片结果。
+    st.session_state.pop("inspection_result", None)
     if uploaded_file is None:
         st.warning("请先上传一张道路图片。")
     else:
@@ -139,9 +152,6 @@ if submitted:
                 if response.status_code == 201:
                     st.session_state["inspection_result"] = (
                         response.json()
-                    )
-                    st.session_state["preview_name"] = (
-                        uploaded_file.name
                     )
                 else:
                     try:
@@ -198,7 +208,10 @@ if result:
             ),
             (
                 "审核状态",
-                "待审核",
+                REVIEW_LABELS.get(
+                    result["review_status"],
+                    result["review_status"],
+                ),
                 "可在检测记录中处理",
                 False,
             ),
@@ -275,10 +288,16 @@ if result:
         st.json(
             {
                 "检测记录 ID": result["id"],
-                "拍摄环境": weather_label,
+                "拍摄环境": WEATHER_DISPLAY.get(
+                    result["weather_condition"],
+                    result["weather_condition"],
+                ),
                 "模型": result["model_name"],
                 "模型版本": result["model_version"],
-                "审核状态": result["review_status"],
+                "审核状态": REVIEW_LABELS.get(
+                    result["review_status"],
+                    result["review_status"],
+                ),
                 "创建时间": result["created_at"],
             }
         )

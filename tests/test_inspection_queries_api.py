@@ -80,6 +80,7 @@ def test_list_and_get_inspection(api_client) -> None:
     list_response = client.get("/api/v1/inspections")
     assert list_response.status_code == 200
     assert len(list_response.json()) == 1
+    assert list_response.headers["X-Total-Count"] == "1"
 
     detail_response = client.get(
         f"/api/v1/inspections/{created['id']}"
@@ -105,6 +106,22 @@ def test_filter_by_weather(api_client) -> None:
     )
     assert missing.status_code == 200
     assert missing.json() == []
+    assert missing.headers["X-Total-Count"] == "0"
+
+
+def test_inspection_stats(api_client) -> None:
+    client, _session, _config = api_client
+    create_record(client)
+
+    response = client.get("/api/v1/inspections/stats")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "total": 1,
+        "high_risk": 1,
+        "pending_review": 1,
+        "pothole_total": 1,
+    }
 
 
 def test_review_inspection(api_client) -> None:
