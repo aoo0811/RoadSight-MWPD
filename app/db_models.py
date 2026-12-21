@@ -2,7 +2,7 @@
 
 from datetime import datetime, timezone
 
-from sqlalchemy import Float, ForeignKey, Integer, String
+from sqlalchemy import Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -26,7 +26,14 @@ class Inspection(Base):
     image_height: Mapped[int] = mapped_column(Integer)
 
     weather_condition: Mapped[str] = mapped_column(String(20), default="unknown", index=True)
+    road_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    media_type: Mapped[str] = mapped_column(String(20), default="image", index=True)
+    sampled_frames: Mapped[int] = mapped_column(Integer, default=1)
+    positive_frames: Mapped[int] = mapped_column(Integer, default=0)
+    representative_timestamp_sec: Mapped[float] = mapped_column(Float, default=0.0)
+    frames_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     pothole_count: Mapped[int] = mapped_column(Integer, default=0)
+    model_pothole_count: Mapped[int] = mapped_column(Integer, default=0)
     risk_level: Mapped[str] = mapped_column(String(20), default="none", index=True)
     review_status: Mapped[str] = mapped_column(String(20), default="pending", index=True)
     review_note: Mapped[str | None] = mapped_column(String(1000), nullable=True)
@@ -51,6 +58,7 @@ class Detection(Base):
     )
 
     class_name: Mapped[str] = mapped_column(String(50), default="pothole")
+    source: Mapped[str] = mapped_column(String(20), default="model")
     confidence: Mapped[float] = mapped_column(Float)
 
     x1: Mapped[float] = mapped_column(Float)

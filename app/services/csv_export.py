@@ -9,15 +9,25 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.db_models import Inspection
 from app.schemas import ReviewStatus, RiskLevel, WeatherCondition
+from app.services.conclusion import build_conclusion, get_correction_counts
 
 CSV_FIELDS = [
     "inspection_id",
     "original_filename",
+    "road_name",
     "weather_condition",
+    "media_type",
+    "sampled_frames",
+    "positive_frames",
+    "representative_timestamp_sec",
     "image_width",
     "image_height",
     "pothole_count",
     "image_risk_level",
+    "conclusion",
+    "model_pothole_count",
+    "manual_added_count",
+    "false_positive_removed_count",
     "review_status",
     "review_note",
     "model_name",
@@ -25,6 +35,7 @@ CSV_FIELDS = [
     "created_at",
     "detection_id",
     "class_name",
+    "detection_source",
     "confidence",
     "x1",
     "y1",
@@ -35,6 +46,20 @@ CSV_FIELDS = [
     "risk_level",
     "original_url",
     "annotated_url",
+]
+
+ROAD_SUMMARY_FIELDS = [
+    "road_name",
+    "total_records",
+    "pothole_records",
+    "repair_candidate_records",
+    "pending_records",
+    "final_pothole_total",
+    "model_pothole_total",
+    "manual_added_total",
+    "false_positive_removed_total",
+    "highest_risk",
+    "recommendation",
 ]
 
 
@@ -79,16 +104,42 @@ def build_csv_content(
     writer.writeheader()
 
     for inspection in inspections:
+        manual_added, false_positive_removed = get_correction_counts(
+            inspection
+        )
+        conclusion = build_conclusion(
+            road_name=inspection.road_name,
+            media_type=inspection.media_type,
+            pothole_count=inspection.pothole_count,
+            risk_level=inspection.risk_level,
+            sampled_frames=inspection.sampled_frames,
+            positive_frames=inspection.positive_frames,
+            review_status=inspection.review_status,
+            model_pothole_count=inspection.model_pothole_count,
+            manual_added_count=manual_added,
+            false_positive_removed_count=false_positive_removed,
+        )
         for detection in inspection.detections:
             writer.writerow(
                 {
                     "inspection_id": inspection.id,
                     "original_filename": inspection.original_filename,
+                    "road_name": inspection.road_name or "",
                     "weather_condition": inspection.weather_condition,
+                    "media_type": inspection.media_type,
+                    "sampled_frames": inspection.sampled_frames,
+                    "positive_frames": inspection.positive_frames,
+                    "representative_timestamp_sec": (
+                        inspection.representative_timestamp_sec
+                    ),
                     "image_width": inspection.image_width,
                     "image_height": inspection.image_height,
                     "pothole_count": inspection.pothole_count,
                     "image_risk_level": inspection.risk_level,
+                    "conclusion": conclusion,
+                    "model_pothole_count": inspection.model_pothole_count,
+                    "manual_added_count": manual_added,
+                    "false_positive_removed_count": false_positive_removed,
                     "review_status": inspection.review_status,
                     "review_note": inspection.review_note or "",
                     "model_name": inspection.model_name,
@@ -96,6 +147,7 @@ def build_csv_content(
                     "created_at": inspection.created_at,
                     "detection_id": detection.id,
                     "class_name": detection.class_name,
+                    "detection_source": detection.source,
                     "confidence": detection.confidence,
                     "x1": detection.x1,
                     "y1": detection.y1,
@@ -113,4 +165,17 @@ def build_csv_content(
                 }
             )
 
+    return buffer.getvalue()
+
+
+def build_road_summary_csv(summaries) -> str:
+    buffer = StringIO()
+    writer = csv.DictWriter(
+        buffer,
+        fieldnames=ROAD_SUMMARY_FIELDS,
+        extrasaction="ignore",
+    )
+    writer.writeheader()
+    for item in summaries:
+        writer.writerow(item.model_dump())
     return buffer.getvalue()

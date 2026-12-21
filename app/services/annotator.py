@@ -22,13 +22,13 @@ def draw_detections(
     target_path = Path(output_path)
 
     if not input_path.exists():
-        raise FileNotFoundError(f"图片不存在：{input_path}")
+        raise FileNotFoundError(f"Image not found: {input_path}")
 
     try:
         with Image.open(input_path) as source:
             image = source.convert("RGB")
     except OSError as exc:
-        raise ValueError(f"无法读取图片：{input_path}") from exc
+        raise ValueError(f"Unable to read image: {input_path}") from exc
 
     draw = ImageDraw.Draw(image)
     width, height = image.size
@@ -54,11 +54,18 @@ def draw_detections(
             width=line_width,
         )
 
-        label = (
-            f"pothole {detection.confidence:.2f} "
-            f"{detection.risk_level.value.upper()} "
-            f"{detection.risk_score}"
-        )
+        if detection.source == "manual":
+            label = (
+                f"pothole MANUAL "
+                f"{detection.risk_level.value.upper()} "
+                f"{detection.risk_score}"
+            )
+        else:
+            label = (
+                f"pothole {detection.confidence:.2f} "
+                f"{detection.risk_level.value.upper()} "
+                f"{detection.risk_score}"
+            )
 
         text_box = draw.textbbox(
             (0, 0),
@@ -97,4 +104,6 @@ def draw_detections(
             optimize=True,
         )
     except OSError as exc:
-        raise IOError(f"无法保存标注图片：{target_path}") from exc
+        raise IOError(
+            f"Unable to save annotated image: {target_path}"
+        ) from exc

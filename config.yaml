@@ -17,6 +17,16 @@ upload:
     - ".jpeg"
     - ".png"
 
+video:
+  max_size_mb: 100
+  allowed_extensions:
+    - ".mp4"
+    - ".mov"
+    - ".avi"
+    - ".mkv"
+  sample_fps: 1.0
+  max_frames: 12
+
 detector:
   mode: "yolo"
   weights: "models/best.pt"

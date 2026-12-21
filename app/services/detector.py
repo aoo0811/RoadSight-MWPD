@@ -24,9 +24,9 @@ class DetectorOutput:
 
     def __post_init__(self) -> None:
         if self.class_name != "pothole":
-            raise ValueError("检测类别必须为 pothole")
+            raise ValueError("Detection class must be pothole")
         if not 0 <= self.confidence <= 1:
-            raise ValueError("confidence 必须在 0 到 1 之间")
+            raise ValueError("confidence must be between 0 and 1")
 
 
 class DetectorProtocol(Protocol):
@@ -55,7 +55,7 @@ class MockDetector:
     def predict(self, image_path: str | Path) -> list[DetectorOutput]:
         path = Path(image_path)
         if not path.exists():
-            raise FileNotFoundError(f"图片不存在：{path}")
+            raise FileNotFoundError(f"Image not found: {path}")
         return list(self.outputs)
 
 
@@ -69,14 +69,15 @@ class YoloDetector:
         )
         if not self.weights_path.exists():
             raise FileNotFoundError(
-                f"YOLO 模型文件不存在：{self.weights_path}"
+                f"YOLO model file not found: {self.weights_path}"
             )
 
         try:
             from ultralytics import YOLO
         except ImportError as exc:
             raise ImportError(
-                "缺少 ultralytics，请将安装包解压到 vendor 目录"
+                "Ultralytics is not installed. Extract it into the vendor "
+                "directory."
             ) from exc
 
         self.model = YOLO(str(self.weights_path))
@@ -95,8 +96,8 @@ class YoloDetector:
 
         if "pothole" not in self.class_names.values():
             raise ValueError(
-                "模型类别中不存在 pothole，"
-                f"实际类别：{self.class_names}"
+                f"Model classes do not include pothole; actual classes: "
+                f"{self.class_names}"
             )
 
         self.pothole_class_ids = {
@@ -118,7 +119,7 @@ class YoloDetector:
     ) -> list[DetectorOutput]:
         path = Path(image_path)
         if not path.exists():
-            raise FileNotFoundError(f"图片不存在：{path}")
+            raise FileNotFoundError(f"Image not found: {path}")
 
         with Image.open(path) as source:
             # 训练图片被直接拉伸到 input_size × input_size，
@@ -226,5 +227,5 @@ def create_detector(
         return detector
 
     raise ValueError(
-        f"未知检测器模式：{active_config.detector.mode}"
+        f"Unknown detector mode: {active_config.detector.mode}"
     )

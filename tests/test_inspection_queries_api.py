@@ -137,6 +137,7 @@ def test_inspection_stats(api_client) -> None:
         "review_distribution": {
             "pending": 1,
             "confirmed": 0,
+            "corrected": 0,
             "rejected": 0,
         },
     }

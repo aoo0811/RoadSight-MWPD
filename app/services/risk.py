@@ -23,7 +23,7 @@ class RiskScorer:
             + self.risk_config.confidence_weight
         )
         if total_weight != 100:
-            raise ValueError("风险评分权重之和必须等于 100")
+            raise ValueError("Risk score weights must add up to 100")
 
     def score_detection(
         self,
@@ -31,7 +31,7 @@ class RiskScorer:
         bbox: BBox,
     ) -> RiskAssessment:
         if not 0 <= confidence <= 1:
-            raise ValueError("confidence 必须在 0 到 1 之间")
+            raise ValueError("confidence must be between 0 and 1")
 
         area_ratio = bbox.area_ratio
         area_factor = min(

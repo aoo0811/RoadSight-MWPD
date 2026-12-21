@@ -36,18 +36,19 @@ def store_uploaded_image(
     if extension not in active_config.upload.allowed_extensions:
         allowed = ", ".join(active_config.upload.allowed_extensions)
         raise ImageValidationError(
-            f"不支持的图片格式：{extension or '无扩展名'}；允许：{allowed}"
+            f"Unsupported image format: {extension or 'no extension'}; "
+            f"allowed: {allowed}"
         )
 
     max_bytes = active_config.upload.max_size_mb * 1024 * 1024
     image_bytes = source.read(max_bytes + 1)
 
     if not image_bytes:
-        raise ImageValidationError("上传文件为空")
+        raise ImageValidationError("Uploaded file is empty")
 
     if len(image_bytes) > max_bytes:
         raise ImageValidationError(
-            f"图片超过 {active_config.upload.max_size_mb} MB 限制"
+            f"Image exceeds the {active_config.upload.max_size_mb} MB limit"
         )
 
     try:
@@ -73,7 +74,9 @@ def store_uploaded_image(
                 optimize=True,
             )
     except (UnidentifiedImageError, OSError) as exc:
-        raise ImageValidationError("文件不是有效图片或图片已损坏") from exc
+        raise ImageValidationError(
+            "File is not a valid image or the image is corrupted"
+        ) from exc
 
     return StoredImage(
         path=target_path,
@@ -93,3 +96,28 @@ def build_annotated_path(
     )
     annotated_dir.mkdir(parents=True, exist_ok=True)
     return annotated_dir / f"{inspection_id}_annotated.jpg"
+
+
+def build_frame_storage_paths(
+    inspection_id: str,
+    frame_number: int,
+    config: AppConfig | None = None,
+) -> tuple[Path, Path]:
+    """Return the original and annotated paths for one sampled video frame."""
+
+    active_config = config or load_config()
+    upload_dir = (
+        resolve_project_path(active_config.storage.upload_dir)
+        / "frames"
+        / inspection_id
+    )
+    annotated_dir = (
+        resolve_project_path(active_config.storage.annotated_dir)
+        / "frames"
+        / inspection_id
+    )
+    filename = f"frame_{frame_number:02d}.jpg"
+    return (
+        upload_dir / filename,
+        annotated_dir / f"frame_{frame_number:02d}_annotated.jpg",
+    )

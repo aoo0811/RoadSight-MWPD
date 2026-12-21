@@ -15,21 +15,32 @@ from app.database import get_db
 from app.schemas import (
     InspectionResponse,
     InspectionStatsResponse,
+    ManualDetectionRequest,
     ReviewRequest,
     ReviewStatus,
     RiskLevel,
+    RoadSummaryItem,
     WeatherCondition,
 )
 from app.services.detector import DetectorProtocol, create_detector
+from app.services.detection_edit_service import (
+    add_manual_detection,
+    delete_detection,
+)
 from app.services.inspection_query import (
     count_inspections,
     delete_inspection,
     get_inspection,
     get_inspection_stats,
+    get_road_summary,
     list_inspections,
     review_inspection,
 )
 from app.services.inspection_service import process_inspection
+from app.services.video_service import (
+    VideoValidationError,
+    process_video_inspection,
+)
 from app.storage import ImageValidationError
 
 router = APIRouter(
@@ -63,6 +74,7 @@ def create_inspection(
     weather_condition: WeatherCondition = Form(
         default=WeatherCondition.UNKNOWN
     ),
+    road_name: str | None = Form(default=None, max_length=120),
     db: Session = Depends(get_db),
     config: AppConfig = Depends(get_app_config),
     detector: DetectorProtocol = Depends(get_detection_backend),
@@ -72,11 +84,49 @@ def create_inspection(
             source=image.file,
             original_filename=image.filename or "upload.jpg",
             weather_condition=weather_condition,
+            road_name=road_name,
             db=db,
             config=config,
             detector=detector,
         )
     except ImageValidationError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail=str(exc),
+        ) from exc
+    except NotImplementedError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail=str(exc),
+        ) from exc
+
+
+@router.post(
+    "/video",
+    response_model=InspectionResponse,
+    status_code=201,
+)
+def create_video_inspection(
+    video: UploadFile = File(...),
+    weather_condition: WeatherCondition = Form(
+        default=WeatherCondition.UNKNOWN
+    ),
+    road_name: str | None = Form(default=None, max_length=120),
+    db: Session = Depends(get_db),
+    config: AppConfig = Depends(get_app_config),
+    detector: DetectorProtocol = Depends(get_detection_backend),
+) -> InspectionResponse:
+    try:
+        return process_video_inspection(
+            source=video.file,
+            original_filename=video.filename or "upload.mp4",
+            weather_condition=weather_condition,
+            road_name=road_name,
+            db=db,
+            config=config,
+            detector=detector,
+        )
+    except VideoValidationError as exc:
         raise HTTPException(
             status_code=422,
             detail=str(exc),
@@ -130,6 +180,65 @@ def get_inspection_statistics(
 
 
 @router.get(
+    "/road-summary",
+    response_model=list[RoadSummaryItem],
+)
+def get_road_results(
+    db: Session = Depends(get_db),
+) -> list[RoadSummaryItem]:
+    return get_road_summary(db)
+
+
+@router.post(
+    "/{inspection_id}/detections",
+    response_model=InspectionResponse,
+    status_code=201,
+)
+def create_manual_detection(
+    inspection_id: str,
+    payload: ManualDetectionRequest,
+    db: Session = Depends(get_db),
+    config: AppConfig = Depends(get_app_config),
+) -> InspectionResponse:
+    result = add_manual_detection(
+        inspection_id,
+        payload.bbox,
+        db,
+        config,
+    )
+    if result is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Inspection record not found",
+        )
+    return result
+
+
+@router.delete(
+    "/{inspection_id}/detections/{detection_id}",
+    response_model=InspectionResponse,
+)
+def remove_detection(
+    inspection_id: str,
+    detection_id: str,
+    db: Session = Depends(get_db),
+    config: AppConfig = Depends(get_app_config),
+) -> InspectionResponse:
+    result = delete_detection(
+        inspection_id,
+        detection_id,
+        db,
+        config,
+    )
+    if result is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Detection box or inspection record not found",
+        )
+    return result
+
+
+@router.get(
     "/{inspection_id}",
     response_model=InspectionResponse,
 )
@@ -141,7 +250,7 @@ def get_inspection_detail(
     if result is None:
         raise HTTPException(
             status_code=404,
-            detail="检测记录不存在",
+            detail="Inspection record not found",
         )
     return result
 
@@ -164,7 +273,7 @@ def update_inspection_review(
     if result is None:
         raise HTTPException(
             status_code=404,
-            detail="检测记录不存在",
+            detail="Inspection record not found",
         )
     return result
 
@@ -186,6 +295,6 @@ def remove_inspection(
     if not deleted:
         raise HTTPException(
             status_code=404,
-            detail="检测记录不存在",
+            detail="Inspection record not found",
         )
     return Response(status_code=204)

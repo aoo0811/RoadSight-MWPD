@@ -51,5 +51,10 @@ def test_review_rejects_pending_action() -> None:
         ReviewRequest(review_status=ReviewStatus.PENDING)
 
 
+def test_review_rejects_corrected_action() -> None:
+    with pytest.raises(ValidationError):
+        ReviewRequest(review_status=ReviewStatus.CORRECTED)
+
+
 def test_weather_enum() -> None:
     assert WeatherCondition.NIGHT.value == "night"

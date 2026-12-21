@@ -6,8 +6,10 @@ from app.database import get_db
 from app.schemas import ReviewStatus, RiskLevel, WeatherCondition
 from app.services.csv_export import (
     build_csv_content,
+    build_road_summary_csv,
     get_export_inspections,
 )
+from app.services.inspection_query import get_road_summary
 
 router = APIRouter(
     prefix="/api/v1",
@@ -38,6 +40,23 @@ def export_inspections_csv(
         headers={
             "Content-Disposition": (
                 'attachment; filename="mwpd_inspections.csv"'
+            )
+        },
+    )
+
+
+@router.get("/export/road-summary.csv")
+def export_road_summary_csv(
+    db: Session = Depends(get_db),
+) -> StreamingResponse:
+    summaries = get_road_summary(db)
+    content = "\ufeff" + build_road_summary_csv(summaries)
+    return StreamingResponse(
+        iter([content]),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": (
+                'attachment; filename="mwpd_road_summary.csv"'
             )
         },
     )

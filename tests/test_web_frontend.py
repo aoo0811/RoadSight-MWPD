@@ -18,7 +18,7 @@ def test_web_frontend_assets_are_served() -> None:
         styles = client.get("/web/styles.css")
 
     assert page.status_code == 200
-    assert "路巡智检" in page.text
+    assert "RoadSight" in page.text
     assert script.status_code == 200
     assert "/api/v1" in script.text
     assert styles.status_code == 200

@@ -41,6 +41,20 @@ class UploadConfig(BaseModel):
         return [value.lower() for value in values]
 
 
+class VideoConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    max_size_mb: int = Field(default=100, gt=0)
+    allowed_extensions: list[str]
+    sample_fps: float = Field(default=1.0, gt=0, le=10)
+    max_frames: int = Field(default=12, ge=1, le=120)
+
+    @field_validator("allowed_extensions")
+    @classmethod
+    def normalize_extensions(cls, values: list[str]) -> list[str]:
+        return [value.lower() for value in values]
+
+
 class DetectorConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -56,7 +70,7 @@ class DetectorConfig(BaseModel):
     @classmethod
     def validate_class_names(cls, values: list[str]) -> list[str]:
         if values != ["pothole"]:
-            raise ValueError("第一版类别必须固定为 ['pothole']")
+            raise ValueError("The supported class must be ['pothole']")
         return values
 
 
@@ -74,7 +88,7 @@ class RiskConfig(BaseModel):
     def validate_thresholds(cls, value: int, info):
         low_max = info.data.get("low_max")
         if low_max is not None and value <= low_max:
-            raise ValueError("medium_max 必须大于 low_max")
+            raise ValueError("medium_max must be greater than low_max")
         return value
 
 
@@ -85,6 +99,7 @@ class AppConfig(BaseModel):
     storage: StorageConfig
     database: DatabaseConfig
     upload: UploadConfig
+    video: VideoConfig
     detector: DetectorConfig
     risk: RiskConfig
 
